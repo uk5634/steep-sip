@@ -18,6 +18,7 @@ async function razor(path, options={}) {
   if (!r.ok) {
     const code = typeof data?.error?.code === 'string' ? data.error.code : 'UNKNOWN';
     const field = typeof data?.error?.field === 'string' ? data.error.field : 'unknown';
+    console.error('Razorpay error:', { httpStatus: r.status, code, field, description: data?.error?.description, reason: data?.error?.reason, step: data?.error?.step });
     throw new Error('Razorpay request failed (HTTP ' + r.status + ', code=' + code + ', field=' + field + ')');
   }
   return data;
@@ -47,7 +48,7 @@ app.post('/payments', async(req,res)=>{
     const id=crypto.randomUUID();
     const table=typeof req.body.table==='string'?req.body.table.slice(0,40):'Not seated yet';
     db.prepare("INSERT INTO orders(id,amount,items,table_name,status,created_at) VALUES(?,?,?,?,?,?)").run(id,amount,JSON.stringify(items),table,'creating',Date.now());
-    const link=await razor('/payment_links',{method:'POST',body:JSON.stringify({amount,currency:'INR',reference_id:id,description:'Steep & Sip tea order',upi_link:true,expire_by:Math.floor(Date.now()/1000)+900})});
+    const link=await razor('/payment_links',{method:'POST',body:JSON.stringify({amount,currency:'INR',reference_id:id,description:'Steep & Sip tea order',accept_partial:false,expire_by:Math.floor(Date.now()/1000)+1800,notify:{sms:false,email:false},reminder_enable:false})});
     db.prepare("UPDATE orders SET link_id=?,status='pending' WHERE id=?").run(link.id,id);
     res.status(201).json({id,url:link.short_url});
   } catch(e){ console.error(e); res.status(503).json({error:'Unable to create payment. Please try again.'}); }
