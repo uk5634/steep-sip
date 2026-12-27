@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   ImageBackground,
+  Linking,
+  ActivityIndicator,
   Modal,
   Pressable,
   SafeAreaView,
@@ -25,6 +27,7 @@ const teas = [
   { id: 'rose', name: 'Kashmiri Kahwa', note: 'Saffron · rose · toasted almonds', price: 85, category: 'Specials', rating: '4.9', image: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=900&q=85', tag: 'HOUSE FAVOURITE' },
   { id: 'lemon', name: 'Lemon Ginger', note: 'Fresh ginger · honey · lemon', price: 55, category: 'Chai', rating: '4.7', image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=900&q=85', tag: 'FRESH BREW' },
 ];
+const PAYMENT_API = process.env.EXPO_PUBLIC_PAYMENT_API_URL;
 const categories = ['All', 'Chai', 'Specials', 'Coolers'];
 const sizes = [{ key: 'full', label: 'Full', factor: 1 }, { key: 'half', label: 'Half', factor: 0.5 }];
 
@@ -44,6 +47,8 @@ export default function App() {
   const [table, setTable] = useState('Not seated yet');
   const [permission, requestPermission] = useCameraPermissions();
   const [order, setOrder] = useState(null);
+  const [payment, setPayment] = useState(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
   const [rating, setRating] = useState(0);
   const [feedbackSent, setFeedbackSent] = useState(false);
 
@@ -80,15 +85,39 @@ export default function App() {
     }
     setSheet('scan');
   }
-  function placeDemoOrder() {
-    if (!cartRows.length) return;
-    const nextOrder = { number: `TS${Math.floor(1000 + Math.random() * 9000)}`, queue: `${Math.floor(1 + Math.random() * 8)}`, total, rows: cartRows, table };
-    setOrder(nextOrder);
-    setCart({});
-    setRating(0);
-    setFeedbackSent(false);
-    setSheet('');
-    setTab('Orders');
+  async function api(path, options) {
+    if (!PAYMENT_API) throw new Error('Set EXPO_PUBLIC_PAYMENT_API_URL to your payment server.');
+    const response = await fetch(PAYMENT_API + path, options);
+    if (!response.ok) throw new Error('Payment server unavailable. Please try again.');
+    return response.json();
+  }
+  async function beginPayment() {
+    if (paymentBusy) return;
+    setPaymentBusy(true);
+    try {
+      const next = await api('/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: cartRows.map(row => ({ id: row.tea.id, size: row.size, qty: row.qty })), table }) });
+      setPayment(next);
+      await Linking.openURL(next.url);
+    } catch (e) { Alert.alert('Payment', e.message); }
+    finally { setPaymentBusy(false); }
+  }
+  async function checkPayment() {
+    if (!payment || paymentBusy) return;
+    setPaymentBusy(true);
+    try {
+      const result = await api('/payments/' + encodeURIComponent(payment.id));
+      if (result.status === 'paid') {
+        const rows = result.rows.map(item => {
+          const tea = teas.find(t => t.id === item.id);
+          return { key: item.id + ':' + item.size, tea, size: item.size, qty: item.qty, price: Math.round(tea.price * (item.size === 'half' ? 0.5 : 1)) };
+        });
+        setOrder({ number: result.id.slice(0,8), queue: '—', total: result.total, rows, table: result.table });
+        setCart({}); setPayment(null); setRating(0); setFeedbackSent(false); setSheet(''); setTab('Orders');
+      } else if (['expired','cancelled'].includes(result.status)) {
+        setPayment(null); Alert.alert('Payment not completed', 'Please try again.');
+      } else Alert.alert('Payment pending', 'Complete the UPI payment, then check again.');
+    } catch (e) { Alert.alert('Payment', e.message); }
+    finally { setPaymentBusy(false); }
   }
 
   return (
@@ -158,7 +187,7 @@ export default function App() {
           <ScrollView style={styles.cartList} showsVerticalScrollIndicator={false}>{cartRows.length === 0 ? <Text style={styles.emptyCart}>Your bag is empty. Add a cup from the menu.</Text> : cartRows.map((row) => <View key={row.key} style={styles.cartRow}><View style={styles.cartItemText}><Text style={styles.cartItemName}>{row.tea.name}</Text><Text style={styles.cartItemSub}>₹{row.price} · {row.size === 'full' ? 'Full cup' : 'Half cup'}</Text></View><View style={styles.qtyStepper}><Pressable onPress={() => changeQty(row.key, -1)} style={styles.stepBtn}><Text style={styles.stepText}>−</Text></Pressable><Text style={styles.qtyNum}>{row.qty}</Text><Pressable onPress={() => changeQty(row.key, 1)} style={styles.stepBtn}><Text style={styles.stepText}>＋</Text></Pressable></View></View>)}</ScrollView>
           <View style={styles.sizeHint}><Text style={styles.sizeHintText}>Tap ½ or + on a menu item to add half or full cups.</Text></View>
           <View style={styles.totalLine}><Text style={styles.totalLabel}>TOTAL</Text><Rupee amount={total} style={styles.totalAmount} /></View>
-          <Pressable style={[styles.primaryBtn, !cartRows.length && styles.disabledBtn]} onPress={() => cartRows.length && setSheet('payment')}><Text style={styles.primaryText}>Continue to payment  →</Text></Pressable>
+          <Pressable style={[styles.primaryBtn, !cartRows.length && styles.disabledBtn]} disabled={!!payment} onPress={() => cartRows.length && setSheet('payment')}><Text style={styles.primaryText}>Continue to payment  →</Text></Pressable>
         </View></View>
       </Modal>
 
@@ -166,9 +195,9 @@ export default function App() {
         <View style={styles.modalWrap}><Pressable style={styles.modalScrim} onPress={() => setSheet('')} /><View style={styles.sheet}>
           <View style={styles.sheetHandle} /><View style={styles.sheetHead}><View><Text style={styles.sectionEyebrow}>ALMOST TEA TIME</Text><Text style={styles.sheetTitle}>Pay with UPI</Text></View><Pressable onPress={() => setSheet('cart')} style={styles.closeBtn}><Text style={styles.closeText}>×</Text></Pressable></View>
           <View style={styles.payAmount}><Text style={styles.payLabel}>AMOUNT TO PAY</Text><Rupee amount={total} style={styles.payValue} /></View>
-          <View style={styles.upiCard}><Text style={styles.upiIcon}>↗</Text><View style={{ flex: 1 }}><Text style={styles.upiTitle}>UPI payment setup needed</Text><Text style={styles.upiCopy}>Connect your shop’s UPI ID and payment confirmation service before accepting real payments.</Text></View></View>
-          <Text style={styles.demoNotice}>DEMO MODE · This creates a sample order and does not charge you.</Text>
-          <Pressable style={styles.primaryBtn} onPress={placeDemoOrder}><Text style={styles.primaryText}>Simulate UPI payment  →</Text></Pressable>
+          <View style={styles.upiCard}><Text style={styles.upiIcon}>↗</Text><View style={{ flex: 1 }}><Text style={styles.upiTitle}>Pay securely with Razorpay UPI</Text><Text style={styles.upiCopy}>Complete payment in your UPI app, then return here to confirm.</Text></View></View>
+          <Text style={styles.demoNotice}>Your order is confirmed only after server-side payment verification.</Text>
+          <Pressable style={styles.primaryBtn} disabled={paymentBusy} onPress={payment ? checkPayment : beginPayment}>{paymentBusy ? <ActivityIndicator color="white" /> : <Text style={styles.primaryText}>{payment ? 'Check payment status' : 'Pay with UPI  →'}</Text>}</Pressable>{payment && <Pressable style={styles.backLink} onPress={() => Linking.openURL(payment.url).catch(e => Alert.alert('Payment', e.message))}><Text style={styles.backLinkText}>Reopen payment link</Text></Pressable>}
           <Pressable style={styles.backLink} onPress={() => setSheet('cart')}><Text style={styles.backLinkText}>Back to your tea bag</Text></Pressable>
         </View></View>
       </Modal>
