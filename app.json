@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Steep & Sip",
+    "slug": "steep-and-sip",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#F7F5EE"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.steepandsip.customer",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Use your camera to scan the tea shop's table QR code."
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Steep & Sip to scan your table QR code."
+        }
+      ],
+      "expo-status-bar"
+    ]
+  }
+}
