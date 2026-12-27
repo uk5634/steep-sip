@@ -12,8 +12,14 @@ const digest = (s, k) => crypto.createHmac('sha256', k).update(s).digest('hex');
 const safeEqual = (a,b) => typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b));
 async function razor(path, options={}) {
   const r = await fetch('https://api.razorpay.com/v1' + path,{...options,headers:{Authorization:auth,'Content-Type':'application/json'}});
-  const data = await r.json();
-  if (!r.ok) throw new Error('Payment provider request failed');
+  let data;
+  try { data = await r.json(); }
+  catch { throw new Error('Razorpay returned a non-JSON response (HTTP ' + r.status + ')'); }
+  if (!r.ok) {
+    const code = typeof data?.error?.code === 'string' ? data.error.code : 'UNKNOWN';
+    const field = typeof data?.error?.field === 'string' ? data.error.field : 'unknown';
+    throw new Error('Razorpay request failed (HTTP ' + r.status + ', code=' + code + ', field=' + field + ')');
+  }
   return data;
 }
 function markPaid(link) {
