@@ -3,7 +3,10 @@ const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const app = express();
 const db = new DatabaseSync(process.env.DB_PATH || './payments.sqlite');
-const { RAZORPAY_KEY_ID: key, RAZORPAY_KEY_SECRET: secret, RAZORPAY_WEBHOOK_SECRET: webhookSecret } = process.env;
+const key = process.env.RAZORPAY_KEY_ID?.trim();
+const secret = process.env.RAZORPAY_KEY_SECRET?.trim();
+const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
+console.log('Razorpay configuration:', { keyMode: key?.startsWith('rzp_test_') ? 'test' : key?.startsWith('rzp_live_') ? 'live' : 'unknown', keyIdLength: key?.length, secretPresent: Boolean(secret) });
 if (!key || !secret || !webhookSecret) throw new Error('Missing Razorpay configuration');
 db.exec(`CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, amount INTEGER NOT NULL, items TEXT NOT NULL, table_name TEXT, link_id TEXT, status TEXT NOT NULL, payment_id TEXT, created_at INTEGER NOT NULL)`);
 const catalog = { masala:3500, matcha:12000, rose:8500, lemon:5500 };
@@ -48,7 +51,7 @@ app.post('/payments', async(req,res)=>{
     const id=crypto.randomUUID();
     const table=typeof req.body.table==='string'?req.body.table.slice(0,40):'Not seated yet';
     db.prepare("INSERT INTO orders(id,amount,items,table_name,status,created_at) VALUES(?,?,?,?,?,?)").run(id,amount,JSON.stringify(items),table,'creating',Date.now());
-    const link=await razor('/payment_links',{method:'POST',body:JSON.stringify({amount,currency:'INR',reference_id:id,description:'Steep & Sip tea order',accept_partial:false,expire_by:Math.floor(Date.now()/1000)+1800,notify:{sms:false,email:false},reminder_enable:false})});
+    const link=await razor('/payment_links',{method:'POST',body:JSON.stringify({amount,currency:'INR',reference_id:id,description:'Steep & Sip tea order',notify:{sms:false,email:false},reminder_enable:false})});
     db.prepare("UPDATE orders SET link_id=?,status='pending' WHERE id=?").run(link.id,id);
     res.status(201).json({id,url:link.short_url});
   } catch(e){ console.error(e); res.status(503).json({error:'Unable to create payment. Please try again.'}); }
