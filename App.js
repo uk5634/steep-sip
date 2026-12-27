@@ -87,17 +87,40 @@ export default function App() {
   }
   async function api(path, options) {
     if (!PAYMENT_API) throw new Error('Set EXPO_PUBLIC_PAYMENT_API_URL to your payment server.');
-    const response = await fetch(PAYMENT_API + path, options);
-    if (!response.ok) throw new Error('Payment server unavailable. Please try again.');
-    return response.json();
+    const url = PAYMENT_API.trim().replace(/\/$/, '') + path;
+    let response;
+    try {
+      response = await fetch(url, options);
+    } catch (error) {
+      console.warn('Payment API network error:', path, error);
+      throw new Error('Could not reach the payment server. Check your internet connection and try again.');
+    }
+    if (!response.ok) {
+      console.warn('Payment API HTTP error:', path, response.status);
+      throw new Error(`Payment server returned HTTP ${response.status}. Please try again later.`);
+    }
+    try {
+      return await response.json();
+    } catch (error) {
+      console.warn('Payment API invalid response:', path, error);
+      throw new Error('Payment server returned an invalid response.');
+    }
   }
   async function beginPayment() {
     if (paymentBusy) return;
     setPaymentBusy(true);
     try {
       const next = await api('/payments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: cartRows.map(row => ({ id: row.tea.id, size: row.size, qty: row.qty })), table }) });
+      if (!next || typeof next.id !== 'string' || typeof next.url !== 'string') {
+        throw new Error('Payment server returned an invalid payment link.');
+      }
       setPayment(next);
-      await Linking.openURL(next.url);
+      try {
+        await Linking.openURL(next.url);
+      } catch (error) {
+        console.warn('Could not open payment link:', error);
+        throw new Error('Payment was created, but the payment link could not open. Please try reopening it.');
+      }
     } catch (e) { Alert.alert('Payment', e.message); }
     finally { setPaymentBusy(false); }
   }
