@@ -36,7 +36,7 @@ app.post('/payments', async(req,res)=>{
     let amount=0;
     for(const item of items){
       if(!Object.hasOwn(catalog,item.id)||!['full','half'].includes(item.size)||!Number.isInteger(item.qty)||item.qty<1||item.qty>20) return res.sendStatus(400);
-      amount+=Math.round(catalog[item.id]*(item.size==='half'?0.5:1))*item.qty;
+      amount+=(item.size==='half'?Math.round(catalog[item.id]/200)*100:catalog[item.id])*item.qty;
     }
     const id=crypto.randomUUID();
     const table=typeof req.body.table==='string'?req.body.table.slice(0,40):'Not seated yet';
