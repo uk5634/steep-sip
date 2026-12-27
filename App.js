@@ -173,10 +173,10 @@ export default function App() {
       )}
 
       <View style={styles.bottomBar}>
-        {itemCount > 0 && tab === 'Home' ? <><Pressable style={styles.cartSummary} onPress={() => setSheet('cart')}><View style={styles.cartCount}><Text style={styles.cartCountText}>{itemCount}</Text></View><View><Text style={styles.cartLabel}>YOUR TEA BAG</Text><Rupee amount={total} style={styles.cartTotal} /></View></Pressable><Pressable style={styles.checkoutBtn} onPress={() => setSheet('cart')}><Text style={styles.checkoutText}>View bag  ↗</Text></Pressable></> : <>
+        {itemCount > 0 && tab === 'Home' ? <><Pressable style={styles.cartSummary} onPress={() => setSheet(payment ? 'payment' : 'cart')}><View style={styles.cartCount}><Text style={styles.cartCountText}>{itemCount}</Text></View><View><Text style={styles.cartLabel}>YOUR TEA BAG</Text><Rupee amount={total} style={styles.cartTotal} /></View></Pressable><Pressable style={styles.checkoutBtn} onPress={() => setSheet(payment ? 'payment' : 'cart')}><Text style={styles.checkoutText}>View bag  ↗</Text></Pressable></> : <>
           <Pressable style={styles.navItem} onPress={() => setTab('Home')}><Text style={[styles.navIcon, tab === 'Home' && styles.navOn]}>⌂</Text><Text style={[styles.navLabel, tab === 'Home' && styles.navOn]}>Home</Text></Pressable>
           <Pressable style={styles.navItem} onPress={() => setTab('Orders')}><Text style={[styles.navIcon, tab === 'Orders' && styles.navOn]}>◷</Text><Text style={[styles.navLabel, tab === 'Orders' && styles.navOn]}>Orders</Text>{order && !order.completed && <View style={styles.navDot} />}</Pressable>
-          {tab === 'Home' && <Pressable style={styles.navCart} onPress={() => setSheet('cart')}><Text style={styles.navCartIcon}>♧</Text><Text style={styles.navLabel}>Bag</Text></Pressable>}
+          {tab === 'Home' && <Pressable style={styles.navCart} onPress={() => setSheet(payment ? 'payment' : 'cart')}><Text style={styles.navCartIcon}>♧</Text><Text style={styles.navLabel}>Bag</Text></Pressable>}
         </>}
       </View>
 
@@ -184,7 +184,7 @@ export default function App() {
         <View style={styles.modalWrap}><Pressable style={styles.modalScrim} onPress={() => setSheet('')} /><View style={styles.sheet}>
           <View style={styles.sheetHandle} /><View style={styles.sheetHead}><View><Text style={styles.sectionEyebrow}>GOOD CHOICE</Text><Text style={styles.sheetTitle}>Your tea bag</Text></View><Pressable onPress={() => setSheet('')} style={styles.closeBtn}><Text style={styles.closeText}>×</Text></Pressable></View>
           {table !== 'Not seated yet' && <Text style={styles.seatHint}>⌖  {table} · dine-in</Text>}
-          <ScrollView style={styles.cartList} showsVerticalScrollIndicator={false}>{cartRows.length === 0 ? <Text style={styles.emptyCart}>Your bag is empty. Add a cup from the menu.</Text> : cartRows.map((row) => <View key={row.key} style={styles.cartRow}><View style={styles.cartItemText}><Text style={styles.cartItemName}>{row.tea.name}</Text><Text style={styles.cartItemSub}>₹{row.price} · {row.size === 'full' ? 'Full cup' : 'Half cup'}</Text></View><View style={styles.qtyStepper}><Pressable onPress={() => changeQty(row.key, -1)} style={styles.stepBtn}><Text style={styles.stepText}>−</Text></Pressable><Text style={styles.qtyNum}>{row.qty}</Text><Pressable onPress={() => changeQty(row.key, 1)} style={styles.stepBtn}><Text style={styles.stepText}>＋</Text></Pressable></View></View>)}</ScrollView>
+          <ScrollView style={styles.cartList} showsVerticalScrollIndicator={false}>{cartRows.length === 0 ? <Text style={styles.emptyCart}>Your bag is empty. Add a cup from the menu.</Text> : cartRows.map((row) => <View key={row.key} style={styles.cartRow}><View style={styles.cartItemText}><Text style={styles.cartItemName}>{row.tea.name}</Text><Text style={styles.cartItemSub}>₹{row.price} · {row.size === 'full' ? 'Full cup' : 'Half cup'}</Text></View><View style={styles.qtyStepper}><Pressable disabled={!!payment} onPress={() => changeQty(row.key, -1)} style={styles.stepBtn}><Text style={styles.stepText}>−</Text></Pressable><Text style={styles.qtyNum}>{row.qty}</Text><Pressable disabled={!!payment} onPress={() => changeQty(row.key, 1)} style={styles.stepBtn}><Text style={styles.stepText}>＋</Text></Pressable></View></View>)}</ScrollView>
           <View style={styles.sizeHint}><Text style={styles.sizeHintText}>Tap ½ or + on a menu item to add half or full cups.</Text></View>
           <View style={styles.totalLine}><Text style={styles.totalLabel}>TOTAL</Text><Rupee amount={total} style={styles.totalAmount} /></View>
           <Pressable style={[styles.primaryBtn, !cartRows.length && styles.disabledBtn]} disabled={!!payment} onPress={() => cartRows.length && setSheet('payment')}><Text style={styles.primaryText}>Continue to payment  →</Text></Pressable>
@@ -193,12 +193,12 @@ export default function App() {
 
       <Modal visible={sheet === 'payment'} transparent animationType="slide" onRequestClose={() => setSheet('cart')}>
         <View style={styles.modalWrap}><Pressable style={styles.modalScrim} onPress={() => setSheet('')} /><View style={styles.sheet}>
-          <View style={styles.sheetHandle} /><View style={styles.sheetHead}><View><Text style={styles.sectionEyebrow}>ALMOST TEA TIME</Text><Text style={styles.sheetTitle}>Pay with UPI</Text></View><Pressable onPress={() => setSheet('cart')} style={styles.closeBtn}><Text style={styles.closeText}>×</Text></Pressable></View>
+          <View style={styles.sheetHandle} /><View style={styles.sheetHead}><View><Text style={styles.sectionEyebrow}>ALMOST TEA TIME</Text><Text style={styles.sheetTitle}>Pay with UPI</Text></View><Pressable onPress={() => setSheet(payment ? 'payment' : 'cart')} style={styles.closeBtn}><Text style={styles.closeText}>×</Text></Pressable></View>
           <View style={styles.payAmount}><Text style={styles.payLabel}>AMOUNT TO PAY</Text><Rupee amount={total} style={styles.payValue} /></View>
           <View style={styles.upiCard}><Text style={styles.upiIcon}>↗</Text><View style={{ flex: 1 }}><Text style={styles.upiTitle}>Pay securely with Razorpay UPI</Text><Text style={styles.upiCopy}>Complete payment in your UPI app, then return here to confirm.</Text></View></View>
           <Text style={styles.demoNotice}>Your order is confirmed only after server-side payment verification.</Text>
           <Pressable style={styles.primaryBtn} disabled={paymentBusy} onPress={payment ? checkPayment : beginPayment}>{paymentBusy ? <ActivityIndicator color="white" /> : <Text style={styles.primaryText}>{payment ? 'Check payment status' : 'Pay with UPI  →'}</Text>}</Pressable>{payment && <Pressable style={styles.backLink} onPress={() => Linking.openURL(payment.url).catch(e => Alert.alert('Payment', e.message))}><Text style={styles.backLinkText}>Reopen payment link</Text></Pressable>}
-          <Pressable style={styles.backLink} onPress={() => setSheet('cart')}><Text style={styles.backLinkText}>Back to your tea bag</Text></Pressable>
+          <Pressable style={styles.backLink} onPress={() => setSheet(payment ? 'payment' : 'cart')}><Text style={styles.backLinkText}>Back to your tea bag</Text></Pressable>
         </View></View>
       </Modal>
 
